@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF・画像変換</title>
+<style>
+:root{color-scheme:light;--ink:#19291f;--muted:#52625a;--accent:#1f6549;--line:#d6e1da;--wash:#eef6f0;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f5;color:var(--ink)}
+main{max-width:780px;margin:auto;padding:clamp(28px,7vw,76px) 16px 40px}
+h1{font-size:clamp(2rem,6vw,3.2rem);margin:0;letter-spacing:-.055em}
+header p{margin:12px 0 28px;color:var(--muted);line-height:1.7}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e7efe8;border-radius:16px;padding:6px;margin-bottom:14px}
+button,select,a{font:inherit}
+button{cursor:pointer}
+nav button{border:0;border-radius:11px;background:transparent;padding:12px 6px;color:var(--muted);font-weight:700}
+nav button[aria-pressed=true]{color:var(--accent);background:#fff;box-shadow:0 2px 7px #19291f12}
+section{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(16px,4vw,30px);box-shadow:0 12px 32px #19291f08}
+.drop{width:100%;padding:26px 12px;border:2px dashed #a4bdae;border-radius:16px;background:#f8fbf8;color:var(--ink);display:grid;justify-items:center;gap:7px}
+.drop:hover,.drop.over{background:var(--wash);border-color:var(--accent)}
+.drop strong{font-size:1.05rem;color:var(--accent)}
+.drop small{color:var(--muted)}
+.icon{font-size:1.5rem;line-height:1;background:#e9f3ec;border-radius:12px;width:44px;height:44px;display:grid;place-items:center;color:var(--accent)}
+.files,.results{list-style:none;margin:0;padding:0}
+.files li,.results li{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.filename{flex:1;overflow-wrap:anywhere;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+label{display:grid;gap:6px;color:var(--muted);font-size:.9rem}
+select,.small{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:7px 9px}
+.small{min-width:34px}
+.primary{display:inline-block;padding:11px 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #318660;outline-offset:3px}
+#status{margin:12px 0 0;color:var(--muted);overflow-wrap:anywhere}
+#status:empty{display:none}
+#status.error{color:#a82424}
+#downloads{margin-top:18px}
+#downloads h2{font-size:1rem;margin:0 0 10px}
+.results a{color:var(--accent);font-weight:650}
+footer{margin-top:16px;color:var(--muted);font-size:.85rem}
+footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>PDF・画像変換</h1>
+<p>複数の画像を1つのPDFに。PDFの各ページをPNGやJPGに。</p>
+</header>
+<nav aria-label="変換の種類">
+<button type="button" id="toPdf" aria-pressed="true">画像 → PDF</button>
+<button type="button" id="toImages" aria-pressed="false">PDF → 画像</button>
+</nav>
+<section aria-label="ファイル変換">
+<input type="file" id="picker" hidden>
+<button type="button" class="drop" id="drop">
+<span class="icon" aria-hidden="true">↑</span>
+<strong id="pickLabel"></strong>
+<small>ここにドラッグ＆ドロップすることもできます</small>
+<small id="formats"></small>
+</button>
+<ol class="files" id="files" aria-label="選択したファイル"></ol>
+<div class="controls" id="imageControls">
+<label>PDFの用紙サイズ
+<select id="paper"><option value="a4">A4（画像に合わせて縦・横）</option><option value="image">画像のサイズに合わせる</option></select>
+</label>
+</div>
+<div class="controls" id="pdfControls" style="display:none">
+<label>画像形式
+<select id="format"><option value="png">PNG</option><option value="jpg">JPG（JPEG）</option></select>
+</label>
+<label>解像度
+<select id="resolution"><option value="1">72 dpi</option><option value="2" selected>144 dpi</option><option value="3">216 dpi</option></select>
+</label>
+</div>
+<button type="button" id="convert" class="primary"></button>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="downloads" hidden>
+<h2>ダウンロード</h2>
+<div id="batch"></div>
+<ul class="results" id="results"></ul>
+</div>
+</section>
+<footer>ファイルはブラウザ内で処理されます。変換ライブラリの読み込みにはインターネット接続が必要です。 <a href="" id="saveApp" download="pdf-image-converter.html">HTMLを保存</a></footer>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const picker = $('picker');
+$('saveApp').href = location.href;
+const drop = $('drop');
+const modes = { images: [], pdf: [] };
+const imageTypes = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+const libraryLoads = new Map();
+const urls = [];
+const pdfBase = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/';
+let mode = 'images';
+let busy = false;
+
+function scriptLibrary(url, getLibrary) {
+  if (!libraryLoads.has(url)) {
+    const promise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = () => getLibrary() ? resolve(getLibrary()) : reject(new Error('変換ライブラリを読み込めませんでした。'));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('変換ライブラリを読み込めませんでした。接続を確認してください。'));
+      };
+      document.head.append(script);
+    });
+    libraryLoads.set(url, promise);
+    promise.catch(() => libraryLoads.delete(url));
+  }
+  return libraryLoads.get(url);
+}
+
+function message(value = '', isError = false) {
+  $('status').textContent = value;
+  $('status').classList.toggle('error', isError);
+}
+
+function clearResults() {
+  for (const url of urls.splice(0)) URL.revokeObjectURL(url);
+  $('results').replaceChildren();
+  $('batch').replaceChildren();
+  $('downloads').hidden = true;
+}
+
+function render() {
+  const images = mode === 'images';
+  $('toPdf').setAttribute('aria-pressed', images);
+  $('toImages').setAttribute('aria-pressed', !images);
+  for (const id of ['toPdf', 'toImages', 'paper', 'format', 'resolution', 'drop']) $(id).disabled = busy;
+  $('pickLabel').textContent = images ? '画像ファイルを選択' : 'PDFファイルを選択';
+  $('formats').textContent = images ? 'PNG・JPG（JPEG）・WebP・GIF・BMP・AVIF ／ 複数選択可' : 'PDF 1件';
+  picker.multiple = images;
+  picker.accept = images ? '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif' : '.pdf,application/pdf';
+  $('imageControls').style.display = images ? '' : 'none';
+  $('pdfControls').style.display = images ? 'none' : '';
+  $('convert').textContent = images ? 'PDFに変換' : '画像に変換';
+  $('convert').disabled = busy || !modes[mode].length;
+
+  const files = modes[mode];
+  $('files').replaceChildren(...files.map((file, index) => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'filename';
+    name.textContent = images ? (index + 1) + '. ' + file.name : file.name;
+    row.append(name);
+    const button = (symbol, label, disabled, action) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'small';
+      element.textContent = symbol;
+      element.setAttribute('aria-label', file.name + 'を' + label);
+      element.title = label;
+      element.disabled = disabled || busy;
+      element.onclick = () => { action(); clearResults(); message(); render(); };
+      row.append(element);
+    };
+    const move = target => { [files[index], files[target]] = [files[target], files[index]]; };
+    if (images) {
+      button('↑', '前のページへ移動', index === 0, () => move(index - 1));
+      button('↓', '次のページへ移動', index === files.length - 1, () => move(index + 1));
+    }
+    button('×', '削除', false, () => files.splice(index, 1));
+    return row;
+  }));
+}
+
+function addFiles(selection) {
+  if (busy || !selection.length) return;
+  const images = mode === 'images';
+  const accepted = Array.from(selection).filter(file => images ? imageTypes.test(file.name) : /\.pdf$/i.test(file.name) || file.type === 'application/pdf');
+  if (accepted.length) {
+    if (images) modes.images.push(...accepted);
+    else modes.pdf = [accepted[0]];
+    clearResults();
+  }
+  if (accepted.length < selection.length) message('対応しているファイル形式を選択してください。', true);
+  else if (!images && accepted.length > 1) message('先頭のPDFを選択しました。PDFは1件ずつ変換できます。');
+  else message();
+  render();
+}
+
+drop.onclick = () => picker.click();
+picker.onchange = () => { addFiles(picker.files); picker.value = ''; };
+document.addEventListener('dragover', event => event.preventDefault());
+document.addEventListener('drop', event => event.preventDefault());
+drop.ondragover = () => { if (!busy) drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = event => {
+  event.preventDefault();
+  drop.classList.remove('over');
+  addFiles(event.dataTransfer.files);
+};
+
+for (const [id, target] of [['toPdf', 'images'], ['toImages', 'pdf']]) {
+  $(id).onclick = () => {
+    if (mode === target) return;
+    mode = target;
+    clearResults();
+    message();
+    render();
+  };
+}
+for (const id of ['paper', 'format', 'resolution']) {
+  $(id).onchange = () => { clearResults(); message(); };
+}
+
+const baseName = file => file.name.replace(/\.[^.]+$/, '') || 'converted';
+
+function downloadLink(blob, name, label, className) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  urls.push(url);
+  link.href = url;
+  link.download = name;
+  link.textContent = label;
+  if (className) link.className = className;
+  return link;
+}
+
+async function imagesToPdf(files) {
+  const JsPDF = await scriptLibrary('https://cdn.jsdelivr.net/npm/jspdf@4.2.0/dist/jspdf.umd.min.js', () => window.jspdf?.jsPDF);
+  const a4 = $('paper').value === 'a4';
+  let pdf;
+  for (const [index, file] of files.entries()) {
+    message('画像を配置中… ' + (index + 1) + ' / ' + files.length);
+    const url = URL.createObjectURL(file);
+    const canvas = document.createElement('canvas');
+    try {
+      const img = new Image();
+      img.src = url;
+      try {
+        await img.decode();
+      } catch {
+        throw new Error('画像を開けませんでした。' + file.name);
+      }
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+      const landscape = width > height;
+      const orientation = landscape ? 'landscape' : 'portrait';
+      const pageScale = Math.min(0.75, 14400 / Math.max(width, height));
+      const page = a4 ? 'a4' : [width * pageScale, height * pageScale];
+      if (!pdf) pdf = new JsPDF({ unit: 'pt', format: page, orientation, compress: true });
+      else pdf.addPage(page, orientation);
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = a4 ? 24 : 0;
+      const scale = Math.min((pageWidth - 2 * margin) / width, (pageHeight - 2 * margin) / height);
+      const rasterScale = Math.min(1, 4096 / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * rasterScale));
+      canvas.height = Math.max(1, Math.round(height * rasterScale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const jpeg = /\.jpe?g$/i.test(file.name);
+      const data = canvas.toDataURL(jpeg ? 'image/jpeg' : 'image/png', 0.94);
+      pdf.addImage(data, jpeg ? 'JPEG' : 'PNG', (pageWidth - width * scale) / 2, (pageHeight - height * scale) / 2, width * scale, height * scale);
+    } finally {
+      canvas.width = canvas.height = 0;
+      URL.revokeObjectURL(url);
+    }
+  }
+  const name = (files.length === 1 ? baseName(files[0]) : 'images') + '.pdf';
+  $('batch').append(downloadLink(pdf.output('blob'), name, 'PDFを保存', 'primary'));
+  return files.length + '枚の画像を1つのPDFにまとめました。';
+}
+
+function canvasBlob(canvas, type) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('画像を書き出せませんでした。')), type, 0.92);
+  });
+}
+
+async function pdfToImages(file) {
+  const pdfjs = await import(pdfBase + 'build/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfBase + 'build/pdf.worker.mjs';
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    cMapUrl: pdfBase + 'cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: pdfBase + 'standard_fonts/',
+    wasmUrl: pdfBase + 'wasm/'
+  });
+  const extension = $('format').value;
+  const type = extension === 'png' ? 'image/png' : 'image/jpeg';
+  const requestedScale = Number($('resolution').value);
+  const images = [];
+  try {
+    const doc = await task.promise;
+    const digits = Math.max(2, String(doc.numPages).length);
+    let scaledPages = 0;
+    for (let number = 1; number <= doc.numPages; number++) {
+      message('PDFを画像に変換中… ' + number + ' / ' + doc.numPages);
+      const page = await doc.getPage(number);
+      const original = page.getViewport({ scale: 1 });
+      const scale = Math.min(requestedScale, 8192 / Math.max(original.width, original.height), Math.sqrt(16000000 / (original.width * original.height)));
+      if (scale < requestedScale) scaledPages++;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.ceil(viewport.width));
+      canvas.height = Math.max(1, Math.ceil(viewport.height));
+      try {
+        await page.render({ canvas, viewport, background: '#fff' }).promise;
+        const blob = await canvasBlob(canvas, type);
+        const name = baseName(file) + '-' + String(number).padStart(digits, '0') + '.' + extension;
+        images.push({ blob, name });
+      } finally {
+        canvas.width = canvas.height = 0;
+        page.cleanup();
+      }
+    }
+    for (const { blob, name } of images) {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      label.className = 'filename';
+      label.textContent = name;
+      item.append(label, downloadLink(blob, name, '保存'));
+      item.lastElementChild.setAttribute('aria-label', name + 'を保存');
+      $('results').append(item);
+    }
+    if (images.length > 1) addZipButton(images, baseName(file));
+    return doc.numPages + 'ページを画像に変換しました。'
+      + (scaledPages ? ' 大きなページ' + scaledPages + '件は解像度を調整しました。' : '');
+  } finally {
+    await task.destroy();
+  }
+}
+
+function addZipButton(images, name) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'primary';
+  button.textContent = 'すべてZIPで保存';
+  button.onclick = async () => {
+    button.disabled = true;
+    button.textContent = 'ZIPを作成中…';
+    const container = button.parentElement;
+    try {
+      const JSZip = await scriptLibrary('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', () => window.JSZip);
+      const zip = new JSZip();
+      for (const image of images) zip.file(image.name, image.blob);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      if (button.parentElement !== container) return;
+      const link = downloadLink(blob, name + '-images.zip', 'すべてZIPで保存', 'primary');
+      button.replaceWith(link);
+      link.click();
+    } catch {
+      if (button.parentElement !== container) return;
+      message('ZIPの作成に失敗しました。再試行するか、画像を個別に保存してください。', true);
+      button.textContent = 'すべてZIPで保存';
+      button.disabled = false;
+    }
+  };
+  $('batch').append(button);
+}
+
+$('convert').onclick = async () => {
+  busy = true;
+  clearResults();
+  message('変換を準備しています…');
+  render();
+  try {
+    const done = mode === 'images' ? await imagesToPdf(modes.images) : await pdfToImages(modes.pdf[0]);
+    $('downloads').hidden = false;
+    message(done);
+  } catch (error) {
+    clearResults();
+    const text = error.name === 'PasswordException' ? 'パスワードで保護されたPDFには対応していません。'
+      : error.name === 'InvalidPDFException' ? 'PDFを開けませんでした。ファイルを確認してください。'
+      : error.message || 'ファイル形式やインターネット接続を確認してください。';
+    message('変換できませんでした。' + text, true);
+  } finally {
+    busy = false;
+    render();
+  }
+};
+render();
+</script>
+</body>
+</html>
