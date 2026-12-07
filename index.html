@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF・画像変換</title>
+<title>File Converter | PDF・画像・音声・動画</title>
 <style>
 :root{color-scheme:light;--ink:#19291f;--muted:#52625a;--accent:#1f6549;--line:#d6e1da;--wash:#eef6f0;font-family:system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -11,7 +11,7 @@ body{margin:0;background:#f5f8f5;color:var(--ink)}
 main{max-width:780px;margin:auto;padding:clamp(28px,7vw,76px) 16px 40px}
 h1{font-size:clamp(2rem,6vw,3.2rem);margin:0;letter-spacing:-.055em}
 header p{margin:12px 0 28px;color:var(--muted);line-height:1.7}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e7efe8;border-radius:16px;padding:6px;margin-bottom:14px}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:#e7efe8;border-radius:16px;padding:6px;margin-bottom:14px}
 button,select,a{font:inherit}
 button{cursor:pointer}
 nav button{border:0;border-radius:11px;background:transparent;padding:12px 6px;color:var(--muted);font-weight:700}
@@ -40,17 +40,22 @@ button:disabled{opacity:.45;cursor:default}
 .results a{color:var(--accent);font-weight:650}
 footer{margin-top:16px;color:var(--muted);font-size:.85rem}
 footer a{color:var(--accent)}
+.note{font-size:.86rem;line-height:1.65;color:var(--muted);margin:0 0 14px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.secondary{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 18px;color:var(--accent);font-weight:650}.controls select{max-width:100%;min-height:42px}progress{width:100%;height:8px;accent-color:var(--accent);margin-top:15px}.size{font-size:.75rem;color:var(--muted);white-space:nowrap} [hidden]{display:none!important}
+@media(max-width:560px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{padding:12px 3px;font-size:.88rem}.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}.controls label{min-width:0}.controls select{width:100%;font-size:16px}.actions .primary{flex:1;min-height:48px}.small{min-width:40px;min-height:40px}.results li{flex-wrap:wrap}.size{display:none}main{padding-inline:12px}}
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>PDF・画像変換</h1>
-<p>複数の画像を1つのPDFに。PDFの各ページをPNGやJPGに。</p>
+<h1>ファイル変換</h1>
+<p>PDF・画像・音声・動画を、ブラウザ内で好きな形式に。</p>
 </header>
 <nav aria-label="変換の種類">
 <button type="button" id="toPdf" aria-pressed="true">画像 → PDF</button>
 <button type="button" id="toImages" aria-pressed="false">PDF → 画像</button>
+<button type="button" id="imageConvert" aria-pressed="false">画像変換</button>
+<button type="button" id="audioConvert" aria-pressed="false">音声変換</button>
+<button type="button" id="videoConvert" aria-pressed="false">動画変換</button>
 </nav>
 <section aria-label="ファイル変換">
 <input type="file" id="picker" hidden>
@@ -74,7 +79,23 @@ footer a{color:var(--accent)}
 <select id="resolution"><option value="1">72 dpi</option><option value="2" selected>144 dpi</option><option value="3">216 dpi</option></select>
 </label>
 </div>
-<button type="button" id="convert" class="primary"></button>
+<div class="controls" id="rasterControls" hidden>
+<label>出力形式<select id="rasterFormat"><option value="png">PNG</option><option value="jpg">JPG（JPEG）</option><option value="webp">WebP</option></select></label>
+<label>画質<select id="rasterQuality"><option value="0.95">高画質</option><option value="0.82" selected>標準</option><option value="0.60">軽量</option></select></label>
+<label>最大辺<select id="rasterSize"><option value="0">元のサイズ</option><option value="4096">4096 px</option><option value="1920">1920 px</option><option value="1080">1080 px</option><option value="720">720 px</option></select></label>
+</div>
+<div class="controls" id="audioControls" hidden>
+<label>出力形式<select id="audioFormat"><option value="mp3">MP3</option><option value="wav">WAV（PCM）</option><option value="m4a">M4A（AAC）</option><option value="aac">AAC</option><option value="flac">FLAC</option><option value="ogg">OGG（Vorbis）</option><option value="opus">Opus</option></select></label>
+<label>ビットレート<select id="audioRate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+</div>
+<div class="controls" id="videoControls" hidden>
+<label>出力形式<select id="videoFormat"><option value="mp4">MP4（H.264）</option><option value="webm">WebM（VP9）</option><option value="mov">MOV（H.264）</option><option value="mkv">MKV（H.264）</option><option value="gif">GIF（音声なし）</option><option value="mp3">MP3（音声抽出）</option><option value="wav">WAV（音声抽出）</option></select></label>
+<label>解像度の上限<select id="videoSize"><option value="0">元のサイズ</option><option value="1080" selected>1080p 相当</option><option value="720">720p 相当</option><option value="480">480p 相当</option></select></label>
+<label>品質<select id="videoQuality"><option value="20">高画質</option><option value="25" selected>標準</option><option value="32">軽量</option></select></label>
+</div>
+<p class="note" id="modeNote" hidden></p>
+<div class="actions"><button type="button" id="convert" class="primary"></button><button type="button" id="cancel" class="secondary" hidden>中止</button></div>
+<progress id="progress" aria-label="変換進捗" max="100" hidden></progress>
 <p id="status" role="status" aria-live="polite"></p>
 <div id="downloads" hidden>
 <h2>ダウンロード</h2>
@@ -82,20 +103,24 @@ footer a{color:var(--accent)}
 <ul class="results" id="results"></ul>
 </div>
 </section>
-<footer>ファイルはブラウザ内で処理されます。変換ライブラリの読み込みにはインターネット接続が必要です。 <a href="" id="saveApp" download="pdf-image-converter.html">HTMLを保存</a></footer>
+<footer>ファイルはブラウザ内で処理されます。変換ライブラリの初回読み込みにはインターネット接続が必要です。 <a href="" id="saveApp" download="file-converter.html">HTMLを保存</a></footer>
 </main>
 <script type="module">
 const $ = id => document.getElementById(id);
 const picker = $('picker');
 $('saveApp').href = location.href;
 const drop = $('drop');
-const modes = { images: [], pdf: [] };
+const modes = { images: [], pdf: [], raster: [], audio: [], video: [] };
 const imageTypes = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+const mediaTypes = {audio:/\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|aiff?|wma|alac|amr|mka|caf)$/i,video:/\.(mp4|m4v|mov|webm|mkv|avi|wmv|flv|mpeg|mpg|3gp|ts|mts|m2ts|ogv|gif)$/i};
+const modeInfo={images:['画像ファイルを選択','PNG・JPG・WebP・GIF・BMP・AVIF','.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif','PDFに変換',''],pdf:['PDFファイルを選択','PDF 1件','.pdf,application/pdf','画像に変換',''],raster:['画像ファイルを選択','PNG・JPG・WebP・GIF・BMP・AVIF','image/*,.avif,.bmp','画像を変換','GIFなどのアニメーション画像は先頭フレームを変換します。'],audio:['音声ファイルを選択','MP3・WAV・M4A・AAC・FLAC・OGG・Opus など','audio/*,.m4a,.aac,.flac,.ogg,.opus,.aiff,.wma,.amr,.mka,.caf','音声を変換','初回は変換エンジンをダウンロードします。長い音声は時間がかかる場合があります。'],video:['動画ファイルを選択','MP4・MOV・WebM・MKV・AVI・WMV など','video/*,.mkv,.avi,.wmv,.flv,.mpg,.ts,.mts,.gif','動画を変換','音声抽出にも対応。動画は端末のメモリを多く使うため、短い動画を推奨します。']};
+const tabs=[['toPdf','images'],['toImages','pdf'],['imageConvert','raster'],['audioConvert','audio'],['videoConvert','video']];
 const libraryLoads = new Map();
 const urls = [];
 const pdfBase = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/';
 let mode = 'images';
 let busy = false;
+let cancelled=false, ffmpeg=null, mediaAbort=null, mediaURLs=[];
 
 function scriptLibrary(url, getLibrary) {
   if (!libraryLoads.has(url)) {
@@ -129,16 +154,17 @@ function clearResults() {
 
 function render() {
   const images = mode === 'images';
-  $('toPdf').setAttribute('aria-pressed', images);
-  $('toImages').setAttribute('aria-pressed', !images);
-  for (const id of ['toPdf', 'toImages', 'paper', 'format', 'resolution', 'drop']) $(id).disabled = busy;
-  $('pickLabel').textContent = images ? '画像ファイルを選択' : 'PDFファイルを選択';
-  $('formats').textContent = images ? 'PNG・JPG（JPEG）・WebP・GIF・BMP・AVIF ／ 複数選択可' : 'PDF 1件';
-  picker.multiple = images;
-  picker.accept = images ? '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif' : '.pdf,application/pdf';
+  for(const [id,target] of tabs) $(id).setAttribute('aria-pressed',String(mode===target));
+  for (const id of [...tabs.map(x=>x[0]), 'paper', 'format', 'resolution', 'rasterFormat','rasterQuality','rasterSize','audioFormat','audioRate','videoFormat','videoSize','videoQuality','drop']) $(id).disabled = busy;
+  const [label,formats,accept,action,note]=modeInfo[mode];
+  $('pickLabel').textContent=label;$('formats').textContent=formats+(mode==='pdf'?'':' ／ 複数選択可');
+  picker.multiple=mode!=='pdf';picker.accept=accept;
   $('imageControls').style.display = images ? '' : 'none';
-  $('pdfControls').style.display = images ? 'none' : '';
-  $('convert').textContent = images ? 'PDFに変換' : '画像に変換';
+  $('pdfControls').style.display = mode==='pdf'?'':'none';
+  for(const [id,target] of [['rasterControls','raster'],['audioControls','audio'],['videoControls','video']])$(id).hidden=mode!==target;
+  $('modeNote').textContent=note;$('modeNote').hidden=!note;
+  $('convert').textContent = action;
+  $('cancel').hidden=!busy||!['audio','video'].includes(mode);
   $('convert').disabled = busy || !modes[mode].length;
 
   const files = modes[mode];
@@ -148,6 +174,7 @@ function render() {
     name.className = 'filename';
     name.textContent = images ? (index + 1) + '. ' + file.name : file.name;
     row.append(name);
+    const size=document.createElement('span');size.className='size';size.textContent=formatBytes(file.size);row.append(size);
     const button = (symbol, label, disabled, action) => {
       const element = document.createElement('button');
       element.type = 'button';
@@ -172,14 +199,14 @@ function render() {
 function addFiles(selection) {
   if (busy || !selection.length) return;
   const images = mode === 'images';
-  const accepted = Array.from(selection).filter(file => images ? imageTypes.test(file.name) : /\.pdf$/i.test(file.name) || file.type === 'application/pdf');
+  const accepted = Array.from(selection).filter(file => images||mode==='raster' ? imageTypes.test(file.name) || /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(file.type) : mode==='pdf'?/\.pdf$/i.test(file.name) || file.type === 'application/pdf':mediaTypes[mode].test(file.name)||file.type.startsWith(mode+'/'));
   if (accepted.length) {
-    if (images) modes.images.push(...accepted);
+    if (mode!=='pdf') modes[mode].push(...accepted);
     else modes.pdf = [accepted[0]];
     clearResults();
   }
   if (accepted.length < selection.length) message('対応しているファイル形式を選択してください。', true);
-  else if (!images && accepted.length > 1) message('先頭のPDFを選択しました。PDFは1件ずつ変換できます。');
+  else if (mode==='pdf' && accepted.length > 1) message('先頭のPDFを選択しました。PDFは1件ずつ変換できます。');
   else message();
   render();
 }
@@ -196,7 +223,7 @@ drop.ondrop = event => {
   addFiles(event.dataTransfer.files);
 };
 
-for (const [id, target] of [['toPdf', 'images'], ['toImages', 'pdf']]) {
+for (const [id, target] of tabs) {
   $(id).onclick = () => {
     if (mode === target) return;
     mode = target;
@@ -205,11 +232,12 @@ for (const [id, target] of [['toPdf', 'images'], ['toImages', 'pdf']]) {
     render();
   };
 }
-for (const id of ['paper', 'format', 'resolution']) {
+for (const id of ['paper', 'format', 'resolution','rasterFormat','rasterQuality','rasterSize','audioFormat','audioRate','videoFormat','videoSize','videoQuality']) {
   $(id).onchange = () => { clearResults(); message(); };
 }
 
 const baseName = file => file.name.replace(/\.[^.]+$/, '') || 'converted';
+const formatBytes=bytes=>bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.round(bytes/1024)+' KB';
 
 function downloadLink(blob, name, label, className) {
   const link = document.createElement('a');
@@ -270,11 +298,29 @@ async function imagesToPdf(files) {
   return files.length + '枚の画像を1つのPDFにまとめました。';
 }
 
-function canvasBlob(canvas, type) {
+function canvasBlob(canvas, type, quality=0.92) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('画像を書き出せませんでした。')), type, 0.92);
+    canvas.toBlob(blob => blob && blob.type===type ? resolve(blob) : reject(new Error('このブラウザでは選択した画像形式を書き出せません。')), type, quality);
   });
 }
+
+function uniqueName(file,extension,used){const base=baseName(file);let name=base+'.'+extension,n=2;while(used.has(name.toLowerCase()))name=base+'-'+(n++)+'.'+extension;used.add(name.toLowerCase());return name;}
+function showResult(blob,name){const row=document.createElement('li'),label=document.createElement('span'),size=document.createElement('span');label.className='filename';label.textContent=name;size.className='size';size.textContent=formatBytes(blob.size);row.append(label,size,downloadLink(blob,name,'保存'));$('results').append(row);$('downloads').hidden=false;return {blob,name};}
+async function convertRaster(files){const extension=$('rasterFormat').value,type={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[extension],quality=Number($('rasterQuality').value),limit=Number($('rasterSize').value)||Infinity,used=new Set(),outputs=[];let adjusted=0;for(const [i,file] of files.entries()){message('画像を変換中… '+(i+1)+' / '+files.length);const url=URL.createObjectURL(file),canvas=document.createElement('canvas');try{const image=new Image();image.src=url;await image.decode();const w=image.naturalWidth,h=image.naturalHeight;if(!w||!h)throw new Error('画像サイズを取得できません。');const scale=Math.min(1,limit/Math.max(w,h),8192/Math.max(w,h),Math.sqrt(16000000/(w*h)));if(scale<1)adjusted++;canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));const ctx=canvas.getContext('2d');if(type==='image/jpeg'){ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);}ctx.drawImage(image,0,0,canvas.width,canvas.height);const blob=await canvasBlob(canvas,type,quality);outputs.push(showResult(blob,uniqueName(file,extension,used)));}finally{canvas.width=canvas.height=0;URL.revokeObjectURL(url);}}if(outputs.length>1)addZipButton(outputs,'images');return outputs.length+'件の画像を変換しました。'+(adjusted?' '+adjusted+'件のサイズを調整しました。':'');}
+
+const ffBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/';
+const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
+function stopIfCancelled(){if(cancelled)throw new Error('中止しました。');}
+async function assetURL(url,type,signal){const response=await fetch(url,{signal});if(!response.ok)throw new Error('変換エンジンを取得できません（HTTP '+response.status+'）。');const data=await response.blob();stopIfCancelled();const blobURL=URL.createObjectURL(new Blob([data],{type}));mediaURLs.push(blobURL);return blobURL;}
+function releaseEncoder(){if(ffmpeg){ffmpeg.terminate();ffmpeg=null;}for(const url of mediaURLs.splice(0))URL.revokeObjectURL(url);}
+let mediaLog='';
+async function loadEncoder(){if(ffmpeg?.loaded)return ffmpeg;message('音声・動画変換エンジンを読み込み中… 初回は約32MBの取得が必要です。');$('progress').hidden=false;$('progress').removeAttribute('value');const {FFmpeg}=await import(ffBase+'index.js');stopIfCancelled();const encoder=new FFmpeg();ffmpeg=encoder;const workerURL=URL.createObjectURL(new Blob(['import '+JSON.stringify(ffBase+'worker.js')+';'],{type:'text/javascript'}));mediaURLs.push(workerURL);mediaAbort=new AbortController();const signal=mediaAbort.signal;try{const [coreURL,wasmURL]=await Promise.all([assetURL(coreBase+'ffmpeg-core.js','text/javascript',signal),assetURL(coreBase+'ffmpeg-core.wasm','application/wasm',signal)]);stopIfCancelled();encoder.on('log',({message:line})=>{mediaLog=(mediaLog+'\n'+line).slice(-4000);});encoder.on('progress',({progress})=>{if(Number.isFinite(progress))$('progress').value=Math.round(Math.max(0,Math.min(1,progress))*100);});await encoder.load({classWorkerURL:workerURL,coreURL,wasmURL});stopIfCancelled();return encoder;}catch(error){releaseEncoder();throw error;}finally{mediaAbort=null;}}
+const audioCodecs={mp3:['-c:a','libmp3lame'],wav:['-c:a','pcm_s16le'],m4a:['-c:a','aac'],aac:['-c:a','aac','-f','adts'],flac:['-c:a','flac'],ogg:['-c:a','libvorbis'],opus:['-c:a','libopus','-f','opus']};
+const mediaMime={mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',aac:'audio/aac',flac:'audio/flac',ogg:'audio/ogg',opus:'audio/ogg',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',mkv:'video/x-matroska',gif:'image/gif'};
+function audioArgs(ext,rate){const bitrate=['wav','flac'].includes(ext)?[]:['-b:a',Math.min(ext==='opus'?256:320,rate)+'k'];return ['-map','0:a:0','-vn',...audioCodecs[ext],...bitrate];}
+function videoArgs(ext,size,quality){if(audioCodecs[ext])return audioArgs(ext,192);const scale=size?`scale=w='min(iw,${Math.round(size*16/9)})':h='min(ih,${size})':force_original_aspect_ratio=decrease:force_divisible_by=2`:'scale=trunc(iw/2)*2:trunc(ih/2)*2';if(ext==='gif')return ['-map','0:v:0','-an','-vf',`fps=12,${size?scale:"scale='min(iw,640)':-2"}`,'-loop','0'];const common=['-map','0:v:0','-map','0:a:0?','-vf',scale];return ext==='webm'?[...common,'-c:v','libvpx-vp9','-crf',String(quality+7),'-b:v','0','-deadline','realtime','-cpu-used','5','-c:a','libopus','-b:a','128k']:[...common,'-c:v','libx264','-preset','ultrafast','-crf',String(quality),'-pix_fmt','yuv420p','-c:a','aac','-b:a','160k',...(['mp4','mov'].includes(ext)?['-movflags','+faststart']:[])];}
+async function convertMedia(files,kind){const ext=$(kind==='audio'?'audioFormat':'videoFormat').value,used=new Set(),outputs=[],errors=[];const mobile=matchMedia('(max-width: 670px)').matches,max=mobile?80*1024*1024:200*1024*1024;const accepted=files.filter(file=>{if(file.size>max){errors.push(file.name+'（容量が大きすぎます）');return false;}return true;});if(!accepted.length)throw new Error('端末に応じた上限（'+formatBytes(max)+'）以下のファイルを選択してください。');const encoder=await loadEncoder();for(const [i,file] of accepted.entries()){stopIfCancelled();message('変換中… '+(i+1)+' / '+accepted.length+'：'+file.name);$('progress').hidden=false;$('progress').value=0;mediaLog='';const suffix=file.name.match(/\.([a-z0-9]{1,12})$/i)?.[1]||'bin',input='source_'+i+'.'+suffix,output='target_'+i+'.'+ext;try{await encoder.writeFile(input,new Uint8Array(await file.arrayBuffer()));stopIfCancelled();const args=kind==='audio'?audioArgs(ext,Number($('audioRate').value)):videoArgs(ext,Number($('videoSize').value),Number($('videoQuality').value));const code=await encoder.exec(['-hide_banner','-i',input,...args,output]);stopIfCancelled();if(code!==0)throw new Error('FFmpeg '+code+': '+mediaLog.split('\n').filter(Boolean).slice(-3).join(' '));const data=await encoder.readFile(output);if(!(data instanceof Uint8Array)||!data.byteLength)throw new Error('変換結果がありません。');outputs.push(showResult(new Blob([data],{type:mediaMime[ext]}),uniqueName(file,ext,used)));}catch(e){stopIfCancelled();errors.push(file.name+'（'+String(e.message||e).slice(0,180)+'）');}finally{if(!cancelled){try{await encoder.deleteFile(input);}catch{}try{await encoder.deleteFile(output);}catch{}}}}if(outputs.length>1)addZipButton(outputs,kind);if(!outputs.length)throw new Error(errors.join(' / ')||'変換できませんでした。');return outputs.length+'件を変換しました。'+(errors.length?' 未変換: '+errors.join(' / '):'');}
+$('cancel').onclick=()=>{cancelled=true;mediaAbort?.abort();releaseEncoder();message('中止しています…');};
 
 async function pdfToImages(file) {
   const pdfjs = await import(pdfBase + 'build/pdf.mjs');
@@ -346,12 +392,12 @@ function addZipButton(images, name) {
       for (const image of images) zip.file(image.name, image.blob);
       const blob = await zip.generateAsync({ type: 'blob' });
       if (button.parentElement !== container) return;
-      const link = downloadLink(blob, name + '-images.zip', 'すべてZIPで保存', 'primary');
+      const link = downloadLink(blob, name + '-converted.zip', 'すべてZIPで保存', 'primary');
       button.replaceWith(link);
       link.click();
     } catch {
       if (button.parentElement !== container) return;
-      message('ZIPの作成に失敗しました。再試行するか、画像を個別に保存してください。', true);
+      message('ZIPの作成に失敗しました。再試行するか、ファイルを個別に保存してください。', true);
       button.textContent = 'すべてZIPで保存';
       button.disabled = false;
     }
@@ -361,20 +407,24 @@ function addZipButton(images, name) {
 
 $('convert').onclick = async () => {
   busy = true;
+  cancelled=false;
   clearResults();
   message('変換を準備しています…');
   render();
   try {
-    const done = mode === 'images' ? await imagesToPdf(modes.images) : await pdfToImages(modes.pdf[0]);
+    const done = mode === 'images' ? await imagesToPdf(modes.images) : mode==='pdf'?await pdfToImages(modes.pdf[0]):mode==='raster'?await convertRaster(modes.raster):await convertMedia(modes[mode],mode);
     $('downloads').hidden = false;
     message(done);
   } catch (error) {
-    clearResults();
+    if(cancelled){message('変換を中止しました。完了済みのファイルは保存できます。');return;}
+    if(!$('results').children.length)clearResults();
     const text = error.name === 'PasswordException' ? 'パスワードで保護されたPDFには対応していません。'
       : error.name === 'InvalidPDFException' ? 'PDFを開けませんでした。ファイルを確認してください。'
       : error.message || 'ファイル形式やインターネット接続を確認してください。';
     message('変換できませんでした。' + text, true);
   } finally {
+    if(['audio','video'].includes(mode))releaseEncoder();
+    $('progress').hidden=true;
     busy = false;
     render();
   }
