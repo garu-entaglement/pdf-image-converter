@@ -42,12 +42,30 @@ footer{margin-top:16px;color:var(--muted);font-size:.85rem}
 footer a{color:var(--accent)}
 .note{font-size:.86rem;line-height:1.65;color:var(--muted);margin:0 0 14px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.secondary{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 18px;color:var(--accent);font-weight:650}.controls select{max-width:100%;min-height:42px}progress{width:100%;height:8px;accent-color:var(--accent);margin-top:15px}.size{font-size:.75rem;color:var(--muted);white-space:nowrap} [hidden]{display:none!important}
 @media(max-width:560px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{padding:12px 3px;font-size:.88rem}.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}.controls label{min-width:0}.controls select{width:100%;font-size:16px}.actions .primary{flex:1;min-height:48px}.small{min-width:40px;min-height:40px}.results li{flex-wrap:wrap}.size{display:none}main{padding-inline:12px}}
+
+/* App UI theme only; conversion output is unchanged. */
+.theme-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:.85rem;font-weight:650;white-space:nowrap}
+.theme-toggle:hover{background:var(--wash)}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#e4ede7;--muted:#aebfb5;--accent:#94d4b3;--line:#394b41;--wash:#253c30}
+[data-theme="dark"] body{background:#151e19}
+[data-theme="dark"] nav{background:#202e26}
+[data-theme="dark"] section,[data-theme="dark"] nav button[aria-pressed=true],[data-theme="dark"] select,[data-theme="dark"] .small,[data-theme="dark"] .secondary,[data-theme="dark"] .theme-toggle{background:#223129}
+[data-theme="dark"] .drop{background:#1c2b23;border-color:#5c7868}
+[data-theme="dark"] .drop:hover,[data-theme="dark"] .drop.over,[data-theme="dark"] .theme-toggle:hover{background:var(--wash);border-color:var(--accent)}
+[data-theme="dark"] .icon{background:#304a3c}
+[data-theme="dark"] .primary{background:#2c7656;color:#fff}
+[data-theme="dark"] #status.error{color:#ffaaa5}
+[data-theme="dark"] :focus-visible{outline-color:#94d4b3}
 </style>
+<script>
+(()=>{let value;try{value=localStorage.getItem('file-converter-ui-theme')}catch{};document.documentElement.dataset.theme=/^(light|dark)$/.test(value)?value:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})();
+</script>
 </head>
 <body>
 <main>
 <header>
-<h1>ファイル変換</h1>
+<div class="theme-heading"><h1>ファイル変換</h1><button type="button" class="theme-toggle" id="ui-theme-toggle" aria-label="ダークモード" aria-pressed="false"><span aria-hidden="true">☾</span><span>ダーク</span></button></div>
 <p>PDF・画像・音声・動画を、ブラウザ内で好きな形式に。</p>
 </header>
 <nav aria-label="変換の種類">
@@ -430,6 +448,9 @@ $('convert').onclick = async () => {
   }
 };
 render();
+</script>
+<script>
+(()=>{const root=document.documentElement,button=document.getElementById('ui-theme-toggle');const sync=()=>{const dark=root.dataset.theme==='dark';button.setAttribute('aria-pressed',String(dark));button.children[0].textContent=dark?'☀':'☾';button.children[1].textContent=dark?'ライト':'ダーク';button.title=dark?'ライトモードに切り替え':'ダークモードに切り替え';};button.addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('file-converter-ui-theme',root.dataset.theme)}catch{}sync()});sync()})();
 </script>
 </body>
 </html>
